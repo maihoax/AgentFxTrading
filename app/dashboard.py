@@ -1287,6 +1287,42 @@ def api_restart_bot(name: str):
 from app import bot_commands
 from app.bot_commands import command_queue, CommandNotFound, CommandNotOwned
 from app.bot_controls import bot_id_for_config, sanitize_bot_id
+from app import ai_gates
+
+
+class AiGateUpdateRequest(BaseModel):
+    enabled: bool
+    bot_ids: List[str]  # Explicit snapshot of the targets shown to the operator.
+
+
+@router.get("/api/ai-gates")
+def api_get_ai_gates():
+    pm = get_portfolio_manager()
+    conn = pm._get_conn()
+    try:
+        return {"gates": [
+            {"bot_id": bot_id_for_config(cfg), "name": cfg["name"],
+             "enabled": ai_gates.enabled(conn, bot_id_for_config(cfg))}
+            for cfg in pm.get_cbot_configs() if ai_gates.supports_hub(cfg)
+        ]}
+    finally:
+        conn.close()
+
+
+@router.post("/api/ai-gates")
+def api_update_ai_gates(req: AiGateUpdateRequest):
+    pm = get_portfolio_manager()
+    valid = {bot_id_for_config(cfg) for cfg in pm.get_cbot_configs() if ai_gates.supports_hub(cfg)}
+    if not req.bot_ids or not set(req.bot_ids) <= valid:
+        raise HTTPException(status_code=422, detail="Select existing AI Hub gates")
+    conn = pm._get_conn()
+    try:
+        ai_gates.save(conn, req.bot_ids, req.enabled)
+        conn.commit()
+    finally:
+        conn.close()
+    logger.warning("[AI GATE CONTROL] enabled=%s bots=%s", req.enabled, req.bot_ids)
+    return api_get_ai_gates()
 
 
 def _running_bot_ids() -> Optional[Set[str]]:

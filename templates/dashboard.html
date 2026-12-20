@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AgentFxTrading Dashboard</title>
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=20261210_mobile_cards">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=20261220_quick_controls">
+    <script src="/static/js/quick-controls.js?v=20261220" defer></script>
+    <script src="/static/js/ai-reviews.js?v=20261220" defer></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/static/js/backtest.js?v=20260927_btpage" defer></script>
@@ -27,6 +29,8 @@
             </div>
         </div>
         <div class="topbar-controls">
+            <button id="quick-nav-open" class="topbar-action-btn" type="button" aria-haspopup="dialog" title="Quick Navigate (Ctrl+K / ⌘K)">⌕ Navigate <kbd>Ctrl K</kbd></button>
+            <button id="ai-gates-open" class="topbar-action-btn" type="button" aria-haspopup="dialog">OFF AI Gate</button>
             <div class="trade-mode-switch" role="group" aria-label="Trade Mode Switch">
                 <a href="/demo/dashboard" class="trade-mode-btn trade-mode-btn--demo {% if current_mode == 'demo' %}active{% endif %}" data-mode="demo" id="btn-mode-demo">
                     <i data-lucide="shield-check"></i>
@@ -77,6 +81,19 @@
             {% endif %}
         </span>
     </div>
+    <dialog id="quick-nav" class="quick-dialog" aria-label="Điều hướng nhanh">
+        <div class="quick-search"><span aria-hidden="true">⌕</span><input id="quick-nav-search" aria-label="Tìm phân hệ" placeholder="Nhảy nhanh tới phân hệ (hỗ trợ tiếng Việt không dấu)" autocomplete="off"><button type="button" class="quick-close" aria-label="Đóng">Esc</button></div>
+        <div id="quick-nav-results" class="quick-results"></div>
+        <footer>↑ ↓ chọn · Enter mở · Esc đóng</footer>
+    </dialog>
+    <dialog id="ai-gates-dialog" class="quick-dialog" aria-labelledby="ai-gates-title">
+        <div class="quick-search"><strong id="ai-gates-title">AI Gate Control</strong><button type="button" class="quick-close" aria-label="Đóng">✕</button></div>
+        <div class="gate-description">Áp dụng cho AI Hub trên toàn bộ tài khoản Demo và Real. OFF dùng tín hiệu kỹ thuật, giữ kiểm tra rủi ro và tin tức. Không điều khiển bot gọi AI trực tiếp. Có hiệu lực từ yêu cầu /trade kế tiếp; yêu cầu đang xử lý sẽ hoàn tất như cũ.</div>
+        <div id="ai-gates-status" class="gate-description" role="status" aria-live="polite"></div>
+        <div class="gate-toolbar"><button type="button" id="ai-gates-select-active" class="log-btn">Chọn tất cả đang ON</button></div>
+        <div id="ai-gates-list" class="quick-results"></div>
+        <footer class="gate-toolbar"><button type="button" id="ai-gates-off-all" class="log-btn gate-off" disabled>OFF tất cả AI Gate</button><button type="button" id="ai-gates-off" class="log-btn" disabled>OFF đã chọn</button><button type="button" id="ai-gates-on" class="log-btn" disabled>ON đã chọn</button></footer>
+    </dialog>
     <div class="app-body">
         <nav class="sidebar collapsed" id="app-sidebar">
             <a href="#" class="nav-item active" data-target="view-dashboard" title="Overview">
@@ -922,6 +939,23 @@
 
             <!-- AI Thinking & Decisions Mini-Feed View -->
             <div id="view-decisions" class="view-section">
+                <section class="panel" id="ai-review-panel">
+                    <div class="panel-header"><span class="panel-title">AI Log Review &amp; Parameter Proposals</span><button id="ai-review-refresh" type="button" class="log-btn">Làm mới</button></div>
+                    <div class="ai-review-body">
+                        <p class="td-dim">AI đọc log và lịch sử lệnh để đề xuất tham số thử nghiệm. Chỉ cập nhật khi bạn duyệt từng đề xuất; chưa kiểm chứng bằng backtest. Áp dụng yêu cầu bot không có vị thế mở và sẽ tạo lại container để nạp tham số. Bot đang dừng sẽ tiếp tục dừng.</p>
+                        <div class="ai-review-form">
+                            <label>Bot <select id="ai-review-bot" class="log-select"><option value="">Đang tải…</option></select></label>
+                            <label>Review mỗi (giờ) <input id="ai-review-interval" type="number" value="24" min="1" max="168" class="log-input"></label>
+                            <label>Đọc dữ liệu (giờ gần nhất) <input id="ai-review-lookback" type="number" value="168" min="1" max="720" class="log-input"></label>
+                            <label class="ai-review-toggle"><input id="ai-review-enabled" type="checkbox"> Bật lịch review</label>
+                            <button id="ai-review-save" type="button" class="log-btn">Lưu lịch</button>
+                            <button id="ai-review-run" type="button" class="log-btn">Review ngay</button>
+                        </div>
+                        <p id="ai-review-next" class="td-dim"></p>
+                        <div id="ai-review-status" role="status" aria-live="polite"></div>
+                        <div id="ai-review-list"></div>
+                    </div>
+                </section>
                 <section class="panel">
                     <div class="panel-header ai-feed-panel-header">
                         <div class="panel-header-left">
